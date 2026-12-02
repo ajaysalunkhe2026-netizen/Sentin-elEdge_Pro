@@ -17,7 +17,7 @@ class ThreatDetector:
         "xss": (r"""(?i)<\s*script\b""", r"""(?i)javascript\s*:""", r"""(?i)\bon(?:error|load|click|mouseover)\s*=""", r"""(?i)<\s*(?:iframe|svg)\b[^>]*(?:onload|onerror)\s*="""),
         "path_traversal": (r"""\.\.(?:/|\\)""", r"""(?i)%2e%2e(?:%2f|%5c|/|\\)""", r"""(?i)(?:/etc/passwd|/proc/self/environ)"""),
         "scanner": (r"""(?i)\b(?:sqlmap|nikto|masscan|dirbuster|gobuster|wfuzz|nuclei)\b""",),
-        "sensitive_probe": (r"""(?i)(?:^|/)(?:\.env|\.git/config|wp-config\.php|server-status)(?:$|[/?])""", r"""(?i)(?:^|/)(?:etc/passwd|proc/self/environ)(?:$|[/?])"""),
+        "sensitive_probe": (r"""(?i)(?:^|/)(?:\.env|\.git/config|wp-config\.php|server-status)(?:$|[/?\\s])""", r"""(?i)(?:^|/)(?:etc/passwd|proc/self/environ)(?:$|[/?\\s])"""),
     }
 
     def __init__(self, threshold=None, max_chars=None):
