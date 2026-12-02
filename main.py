@@ -6,7 +6,7 @@ from config import settings
 from detector import ThreatDetector
 from logger import AuditLogger
 
-HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length", "content-encoding"}
+HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length"}
 
 def _connection_tokens(headers):
     tokens = set()
@@ -19,7 +19,7 @@ def _forward_request_headers(headers):
     return {key: value for key, value in headers.items() if key.lower() not in blocked}
 
 def _forward_response_headers(headers):
-    blocked = HOP_BY_HOP | _connection_tokens(headers) | {"content-length"}
+    blocked = HOP_BY_HOP | _connection_tokens(headers) | {"content-length", "content-encoding"}
     return [(key, value) for key, value in headers.raw if key.decode("latin-1").lower() not in blocked]
 
 @asynccontextmanager
