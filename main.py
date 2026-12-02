@@ -55,7 +55,9 @@ async def sentinel_gateway(request: Request, call_next):
         upstream_url += "?" + request.url.query
     try:
         upstream = await request.app.state.upstream.request(method=request.method, url=upstream_url, headers=_forward_request_headers(request.headers), content=body)
-        proxy_response = Response(content=upstream.content, status_code=upstream.status_code)\n        proxy_response.raw_headers = _forward_response_headers(upstream.headers)\n        return proxy_response
+        proxy_response = Response(content=upstream.content, status_code=upstream.status_code)
+        proxy_response.raw_headers = _forward_response_headers(upstream.headers)
+        return proxy_response
     except httpx.TimeoutException:
         return JSONResponse(status_code=504, content={"error": "Upstream timeout"})
     except httpx.HTTPError:
