@@ -8,10 +8,12 @@ def test_request_header_filter_removes_connection_nominated_headers():
         "connection": "keep-alive, x-internal-hop",
         "keep-alive": "timeout=5",
         "x-internal-hop": "do-not-forward",
-        "content-type": "application/json",\n        "content-encoding": "gzip",
+        "content-type": "application/json",
+        "content-encoding": "gzip",
     })
     forwarded = _forward_request_headers(headers)
-    assert "content-type" in forwarded\n    assert forwarded["content-encoding"] == "gzip"
+    assert "content-type" in forwarded
+    assert forwarded["content-encoding"] == "gzip"
     assert "connection" not in forwarded
     assert "keep-alive" not in forwarded
     assert "x-internal-hop" not in forwarded
