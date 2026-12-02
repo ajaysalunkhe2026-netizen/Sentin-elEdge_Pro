@@ -1,87 +1,49 @@
+"""Heuristic request classifier. Not a WAF or proof of exploitability."""
+import html
 import re
 from urllib.parse import unquote
+from config import settings
 
 class ThreatDetector:
-    def __init__(self):
-        self.patterns = {
-            "sqli": [
-                r"(\%27)|(\')|(\-\-)|(\%23)|(#)",
-                r"((\%3D)|(=))[^\n]*((\%27)|(\')|(\-\-)|(\%3B)|(;))",
-                r"\b(union|select|insert|update|delete|drop|truncate)\b",
-                r"1\s*=\s*1",
-                r"or\s+1\s*=\s*1",
-            ],
-            "xss": [
-                r"<script.*?>",
-                r"javascript:",
-                r"onerror\s*=",
-                r"onload\s*=",
-                r"alert\s*\(",
-            ],
-            "path_traversal": [
-                r"\.\./",
-                r"\.\.\\",
-                r"%2e%2e%2f",
-                r"%2e%2e/",
-            ],
-            "scanner": [
-                r"nikto",
-                r"sqlmap",
-                r"nmap",
-                r"masscan",
-                r"dirbuster",
-                r"gobuster",
-                r"wfuzz",
-                r"burpsuite",
-            ],
-            "sensitive": [
-                r"passwd",
-                r"shadow",
-                r"\.env",
-                r"wp-config",
-                r"phpinfo",
-                r"admin",
-                r"administrator",
-            ]
-        }
+    CATEGORY_WEIGHTS = {"sqli": 0.55, "xss": 0.55, "path_traversal": 0.65, "scanner": 0.60, "sensitive_probe": 0.35}
+    PATTERNS = {
+        "sqli": (
+            r"""(?i)\bunion\s+(?:all\s+)?select\b""",
+            r"""(?i)(?:\bor\b|\band\b)\s+(?:['"]?\w+['"]?)\s*=\s*(?:['"]?\w+['"]?)\s*(?:--|#|;|$)""",
+            r"""(?i)\b(?:sleep|benchmark)\s*\(""",
+            r"""(?i)\bselect\b.+\bfrom\b.+(?:--|#|;)""",
+            r"""(?i)\b(?:drop|truncate)\s+(?:table|database)\b""",
+        ),
+        "xss": (r"""(?i)<\s*script\b""", r"""(?i)javascript\s*:""", r"""(?i)\bon(?:error|load|click|mouseover)\s*=""", r"""(?i)<\s*(?:iframe|svg)\b[^>]*(?:onload|onerror)\s*="""),
+        "path_traversal": (r"""\.\.(?:/|\\)""", r"""(?i)%2e%2e(?:%2f|%5c|/|\\)""", r"""(?i)(?:/etc/passwd|/proc/self/environ)"""),
+        "scanner": (r"""(?i)\b(?:sqlmap|nikto|masscan|dirbuster|gobuster|wfuzz|nuclei)\b""",),
+        "sensitive_probe": (r"""(?i)(?:^|/)(?:\.env|\.git/config|wp-config\.php|server-status)(?:$|[/?])""", r"""(?i)(?:^|/)(?:etc/passwd|proc/self/environ)(?:$|[/?])"""),
+    }
 
-        self.compiled = {
-            cat: [re.compile(p, re.IGNORECASE) for p in pats]
-            for cat, pats in self.patterns.items()
-        }
+    def __init__(self, threshold=None, max_chars=None):
+        self.threshold = settings.THREAT_THRESHOLD if threshold is None else threshold
+        self.max_chars = settings.DETECTION_MAX_CHARS if max_chars is None else max_chars
+        self.compiled = {key: tuple(re.compile(p) for p in values) for key, values in self.PATTERNS.items()}
 
-    def analyze(self, request_data: dict) -> dict:
-        text_to_scan = " ".join([
-            request_data.get("path", ""),
-            request_data.get("query", ""),
-            request_data.get("body", ""),
-            request_data.get("user_agent", ""),
-            request_data.get("referer", ""),
-        ]).lower()
+    @staticmethod
+    def _canonicalize(value):
+        decoded = value
+        for _ in range(3):
+            next_value = unquote(decoded)
+            if next_value == decoded:
+                break
+            decoded = next_value
+        return html.unescape(decoded)
 
-        text_to_scan = unquote(text_to_scan)
-
-        matched = []
-        categories = set()
-        score = 0.0
-
+    def analyze(self, request_data):
+        raw = " ".join(str(request_data.get(key, "")) for key in ("path", "query", "body", "user_agent", "referer"))
+        scanned = self._canonicalize(raw[:self.max_chars])
+        categories, matched = [], []
         for category, patterns in self.compiled.items():
             for pattern in patterns:
-                if pattern.search(text_to_scan):
-                    matched.append(pattern.pattern)
-                    categories.add(category)
-                    if category in ["sqli", "xss"]:
-                        score += 0.45
-                    elif category == "scanner":
-                        score += 0.6
-                    else:
-                        score += 0.3
-
-        score = min(score, 1.0)
-
-        return {
-            "is_threat": score >= 0.6,
-            "score": round(score, 2),
-            "matched": matched[:8],
-            "categories": list(categories)
-        }
+                if pattern.search(scanned):
+                    categories.append(category)
+                    matched.append(category + ":" + pattern.pattern[:80])
+                    break
+        score = min(1.0, sum(self.CATEGORY_WEIGHTS[item] for item in categories))
+        return {"is_threat": score >= self.threshold, "score": round(score, 2), "matched": matched[:8], "categories": categories, "truncated": len(raw) > self.max_chars}
