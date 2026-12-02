@@ -37,7 +37,7 @@ class ThreatDetector:
 
     def analyze(self, request_data):
         raw = " ".join(str(request_data.get(key, "")) for key in ("path", "query", "body", "user_agent", "referer"))
-        scanned = self._canonicalize(raw[:self.max_chars])
+        scanned = self._canonicalize(raw[:self.max_chars]).strip()
         categories, matched = [], []
         for category, patterns in self.compiled.items():
             for pattern in patterns:
