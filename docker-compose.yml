@@ -1,29 +1,80 @@
-version: "3.8"
-
 services:
   gateway:
     build: .
     command: uvicorn main:app --host 0.0.0.0 --port 8080
     ports:
       - "8080:8080"
+    environment:
+      REAL_APP_URL: http://real_app:3000
+      HONEYPOT_URL: http://honeypot:4000
+      LOG_FILE: /app/logs/sentinel-edge.jsonl
     volumes:
-      - .:/app
       - ./logs:/app/logs
     depends_on:
-      - real_app
-      - honeypot
-    environment:
-      - REAL_APP_URL=http://real_app:3000
-      - HONEYPOT_URL=http://honeypot:4000
+      real_app:
+        condition: service_healthy
+      honeypot:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
 
   real_app:
     build: .
     command: uvicorn real_site:app --host 0.0.0.0 --port 3000
     expose:
       - "3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
 
   honeypot:
     build: .
     command: uvicorn dummy_site:app --host 0.0.0.0 --port 4000
     expose:
       - "4000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+networks:
+  frontend:
+  backend:
+    internal: true
