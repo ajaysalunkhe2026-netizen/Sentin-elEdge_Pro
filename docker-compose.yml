@@ -9,7 +9,7 @@ services:
       HONEYPOT_URL: http://honeypot:4000
       LOG_FILE: /app/logs/sentinel-edge.jsonl
     volumes:
-      - ./logs:/app/logs
+      - sentinel_logs:/app/logs
     depends_on:
       real_app:
         condition: service_healthy
@@ -78,3 +78,6 @@ networks:
   frontend:
   backend:
     internal: true
+
+volumes:
+  sentinel_logs:
