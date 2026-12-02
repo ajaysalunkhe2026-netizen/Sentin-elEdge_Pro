@@ -5,7 +5,7 @@ from urllib.parse import unquote
 from config import settings
 
 class ThreatDetector:
-    CATEGORY_WEIGHTS = {"sqli": 0.55, "xss": 0.55, "path_traversal": 0.65, "scanner": 0.60, "sensitive_probe": 0.35}
+    CATEGORY_WEIGHTS = {"sqli": 0.55, "xss": 0.55, "path_traversal": 0.65, "scanner": 0.60, "sensitive_probe": 0.60}
     PATTERNS = {
         "sqli": (
             r"""(?i)\bunion\s+(?:all\s+)?select\b""",
