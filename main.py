@@ -20,7 +20,7 @@ def _forward_request_headers(headers):
 
 def _forward_response_headers(headers):
     blocked = HOP_BY_HOP | _connection_tokens(headers) | {"content-length"}
-    return {key: value for key, value in headers.items() if key.lower() not in blocked}
+    return [(key, value) for key, value in headers.raw if key.decode("latin-1").lower() not in blocked]
 
 @asynccontextmanager
 async def lifespan(app):
@@ -55,7 +55,7 @@ async def sentinel_gateway(request: Request, call_next):
         upstream_url += "?" + request.url.query
     try:
         upstream = await request.app.state.upstream.request(method=request.method, url=upstream_url, headers=_forward_request_headers(request.headers), content=body)
-        return Response(content=upstream.content, status_code=upstream.status_code, headers=_forward_response_headers(upstream.headers))
+        proxy_response = Response(content=upstream.content, status_code=upstream.status_code)\n        proxy_response.raw_headers = _forward_response_headers(upstream.headers)\n        return proxy_response
     except httpx.TimeoutException:
         return JSONResponse(status_code=504, content={"error": "Upstream timeout"})
     except httpx.HTTPError:
