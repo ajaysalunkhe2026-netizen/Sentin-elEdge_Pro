@@ -6,7 +6,7 @@ from config import settings
 from detector import ThreatDetector
 from logger import AuditLogger
 
-HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length"}
+HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length", "content-encoding"}
 
 def _connection_tokens(headers):
     tokens = set()
