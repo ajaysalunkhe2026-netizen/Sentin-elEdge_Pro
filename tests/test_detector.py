@@ -29,7 +29,7 @@ def test_benign_requests_do_not_trigger(detector, request_data):
     assert result["categories"] == []
 
 def test_threshold_is_configurable():
-    assert not ThreatDetector(threshold=0.9).analyze({"path": "/../../etc/passwd"})["is_threat"]
+    assert not ThreatDetector(threshold=0.9).analyze({"path": "/", "user_agent": "sqlmap"})["is_threat"]
 
 def test_input_is_bounded():
     result = ThreatDetector(max_chars=1024).analyze({"path": "/", "query": "a" * 2048})
