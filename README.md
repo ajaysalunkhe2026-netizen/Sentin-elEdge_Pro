@@ -1,81 +1,95 @@
-SentinelEdge
+# SentinelEdge
 
-> **Lab / prototype — independent work by Ajay Salunkhe.**  
-> Not an enterprise product, not a SOC
-platform, not a named-customer deployment.  
-> Purpose: study transparent deception routing (clean traffic vs honeypot) in a small local gateway.
+> **Lab / prototype — independent work by Ajay Salunkhe.** SentinelEdge is an experimental defensive gateway for studying heuristic threat classification and deception routing. It is not a WAF, SOC platform, or production security control.
 
-**Lab deception gateway (prototype)**
+## What it does
 
-SentinelEdge is a lightweight defensive gateway that uses deception techniques to protect applications. It inspects incoming traffic in real time. Legitimate users are routed to the real application. Suspicious or malicious requests are silently redirected to a high-interaction honeypot — without the attacker realizing the switch.
+The gateway inspects bounded request metadata and a bounded text view of the request body. A heuristic classifier assigns categories and a score. Requests above the configured threshold are routed to the isolated honeypot service; other requests are routed to the demo application.
 
-## Features
+Detection categories currently include SQL injection indicators, XSS indicators, path traversal, known scanner user agents, and selected sensitive-file probes.
 
-- **Transparent Deception** — No visible redirects. The attacker stays on the same URL.
-- **Multi-vector Detection** — SQL Injection, XSS, Path Traversal, scanner signatures, and sensitive path probing.
-- **Scoring Engine** — Threat scoring instead of simple keyword matching.
-- **Structured Logs** — Threat and access events logged in JSON for local review.
-- **Low friction for clean traffic** — Clean requests are proxied with minimal latency (lab setup).
-- **Docker Ready** — One command deployment for local testing.
+**Important:** heuristic matches are not proof of exploitability. The detector can produce false positives and false negatives. Do not expose this prototype to untrusted networks or use it as the only security boundary.
 
 ## Architecture
 
 ```text
-Client → Gateway (port 8080)
-├── Clean traffic      → Real Application
-└── Suspicious traffic → Honeypot (Tarpit)
+Client
+  |
+  v
+Gateway :8080
+  |-- below threshold --> Demo application :3000
+  `-- at/above threshold --> Honeypot :4000
 ```
 
-## Quick Start (Docker)
+The demo and honeypot services are not published to the host by Compose. They share an internal-only Docker network. The gateway is the only published service.
+
+## Quick start
+
+Requirements: Docker Engine with the Compose plugin.
 
 ```bash
 docker compose up --build
 ```
 
-### Test scenarios
+Open http://localhost:8080. Gateway health: http://localhost:8080/health.
 
-| Type | URL / signal | Result |
-|------|----------------|--------|
-| Legitimate | `http://localhost:8080` | Real dashboard |
-| SQL Injection | `http://localhost:8080/login?user=1' OR 1=1--` | Honeypot |
-| XSS attempt | `http://localhost:8080/search?q=<script>alert(1)` | Honeypot |
-| Scanner | User-Agent containing `sqlmap` or `nikto` | Honeypot |
-
-## Local development (without Docker)
+Stop:
 
 ```bash
+docker compose down
+```
+
+## Local development
+
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+pytest -q
+ruff check .
+```
 
-# Terminal 1
+Run the three services in separate terminals when testing without Docker:
+
+```bash
 uvicorn real_site:app --port 3000
-
-# Terminal 2
 uvicorn dummy_site:app --port 4000
-
-# Terminal 3
 uvicorn main:app --port 8080
 ```
 
 ## Configuration
 
-Edit `config.py` or use environment variables:
+Settings can be supplied as environment variables or in a local .env file:
 
-- `REAL_APP_URL`
-- `HONEYPOT_URL`
-- `THREAT_THRESHOLD` (default `0.6`)
-- `LOG_FILE`
+| Setting | Default | Meaning |
+|---|---|---|
+| REAL_APP_URL | http://127.0.0.1:3000 | Demo upstream |
+| HONEYPOT_URL | http://127.0.0.1:4000 | Honeypot upstream |
+| THREAT_THRESHOLD | 0.6 | Routing threshold (0–1) |
+| DETECTION_MAX_CHARS | 16384 | Maximum request text inspected |
+| UPSTREAM_TIMEOUT_SECONDS | 10 | Upstream request timeout |
+| LOG_FILE | logs/sentinel-edge.jsonl | Append-only local JSONL event log |
 
-## Audit logs
+Do not put credentials in upstream URLs. Only configure upstreams you control. The gateway does not trust client-supplied forwarding headers for source IP attribution.
 
-Events are written to a local JSON log file (see `LOG_FILE` / project defaults).
+## Logging and privacy
 
-## Status
+The gateway records timestamp, peer IP, path, routing outcome, detector score, categories, and pattern identifiers. It does not intentionally log request bodies, query values, cookies, authorization headers, or honeypot form passwords. Paths can still contain sensitive data; deploy only with an appropriate retention and access policy. Local JSONL output is not tamper-evident and its thread lock is process-local.
 
-Prototype / learning project. Not marketed as enterprise security software.
+## Current limitations
+
+- Detection is regex-based and heuristic, not a parser or maintained attack-signature engine.
+- No measured precision, recall, false-positive rate, or throughput claim is made.
+- The demo app is static and the honeypot is a simulation, not a high-interaction environment.
+- Request/response bodies are buffered; this is not a streaming proxy.
+- No trusted reverse-proxy chain, authentication, rate limiting, TLS termination, multi-worker log coordination, or production deployment validation is provided.
+- Container hardening settings are a baseline and must be validated in the target runtime.
+
+## Security reporting
+
+Please do not publish exploitable details in public issues. Use GitHub's private vulnerability reporting feature if enabled for this repository; otherwise contact the maintainer through the address on the GitHub profile.
 
 ## License
 
 MIT
-
-Developed by Ajay Salunkhe
-```

@@ -1,48 +1,38 @@
+"""Local JSONL audit sink; not tamper-evident or multi-host storage."""
 import json
 import os
+import threading
 from datetime import datetime, timezone
+from pathlib import Path
 from config import settings
 
 class AuditLogger:
-    def __init__(self, log_file: str = None):
-        self.log_file = log_file or settings.LOG_FILE
-        # Ensure file exists
-        if not os.path.exists(self.log_file):
-            with open(self.log_file, "w") as f:
-                json.dump([], f)
+    def __init__(self, log_file=None):
+        self.log_file = Path(log_file or settings.LOG_FILE)
+        self._lock = threading.Lock()
+        self.log_file.parent.mkdir(parents=True, exist_ok=True)
 
-    def log(self, event: dict):
-        event["timestamp"] = datetime.now(timezone.utc).isoformat()
+    @staticmethod
+    def _safe(value, limit=512):
+        if value is None or isinstance(value, (bool, int, float)):
+            return value
+        if isinstance(value, (list, tuple, set)):
+            return [AuditLogger._safe(item, limit) for item in list(value)[:20]]
+        return str(value).replace("\r", " ").replace("\n", " ")[:limit]
 
-        try:
-            with open(self.log_file, "r") as f:
-                data = json.load(f)
-        except (json.JSONDecodeError, FileNotFoundError):
-            data = []
+    def log(self, event):
+        record = {key: self._safe(value) for key, value in event.items()}
+        record["timestamp"] = datetime.now(timezone.utc).isoformat()
+        encoded = json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
+        with self._lock:
+            fd = os.open(self.log_file, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
+            try:
+                os.write(fd, encoded.encode("utf-8"))
+            finally:
+                os.close(fd)
 
-        data.append(event)
+    def threat(self, ip, path, details):
+        self.log({"type": "THREAT", "client_ip": ip, "path": path, "score": details.get("score"), "categories": details.get("categories", []), "matched": details.get("matched", [])})
 
-        # Keep last 1000 entries
-        if len(data) > 1000:
-            data = data[-1000:]
-
-        with open(self.log_file, "w") as f:
-            json.dump(data, f, indent=2)
-
-    def threat(self, ip: str, path: str, details: dict):
-        self.log({
-            "type": "THREAT",
-            "ip": ip,
-            "path": path,
-            "score": details.get("score"),
-            "categories": details.get("categories"),
-            "matched": details.get("matched"),
-        })
-
-    def access(self, ip: str, path: str, target: str):
-        self.log({
-            "type": "ACCESS",
-            "ip": ip,
-            "path": path,
-            "routed_to": target
-        })
+    def access(self, ip, path, target):
+        self.log({"type": "ACCESS", "client_ip": ip, "path": path, "routed_to": target})

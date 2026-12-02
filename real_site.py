@@ -75,37 +75,37 @@ async def real_securebank_app(path: str):
             <div class="header">
                 <div class="header-left">
                     <h1>System Architecture Dashboard</h1>
-                    <p style="color: var(--text-muted); margin-top: 5px;">Today is Saturday | SentinelEdge Authorization Active</p>
+                    <p style="color: var(--text-muted); margin-top: 5px;">Static demo view | Not connected to live telemetry</p>
                 </div>
                 <div class="sys-info">
-                    <span class="pulse-dot"></span> Secure Connection Verified
+                    <span class="pulse-dot"></span> Demo Interface
                 </div>
             </div>
             
             <div class="grid">
                 <div class="card">
-                    <div class="card-title">Sequence Patterns Scanned</div>
-                    <div class="card-value">83</div>
-                    <div class="card-subtext">✔ All sequences optimal</div>
+                    <div class="card-title">Sample Requests</div>
+                    <div class="card-value">—</div>
+                    <div class="card-subtext">Sample placeholder only</div>
                 </div>
                 <div class="card" style="border-left-color: #f59e0b;">
-                    <div class="card-title">Active Security Nodes</div>
-                    <div class="card-value">38</div>
-                    <div class="card-subtext" style="color: #f59e0b;">Monitoring dynamic traffic</div>
+                    <div class="card-title">Demo Services</div>
+                    <div class="card-value">2</div>
+                    <div class="card-subtext" style="color: #f59e0b;">Static demonstration</div>
                 </div>
                 <div class="card" style="border-left-color: var(--accent-green);">
-                    <div class="card-title">Threats Bypassed</div>
-                    <div class="card-value">0</div>
-                    <div class="card-subtext">Zero-friction routing flawless</div>
+                    <div class="card-title">Live Threat Metrics</div>
+                    <div class="card-value">N/A</div>
+                    <div class="card-subtext">No live telemetry connected</div>
                 </div>
             </div>
             
-            <h3 style="color: var(--text-muted); font-weight: 500; margin-bottom: 15px;">Live Gateway Logs</h3>
+            <h3 style="color: var(--text-muted); font-weight: 500; margin-bottom: 15px;">Sample System Messages</h3>
             <div class="terminal">
-                <div class="term-line">[SYS] Initializing enterprise connection... <span class="term-success">OK</span></div>
-                <div class="term-line">[SYS] Verifying user clearance level... <span class="term-success">CLEARED</span></div>
-                <div class="term-line">[NET] Routing traffic through SentinelEdge Node-01... <span class="term-success">CONNECTED</span></div>
-                <div class="term-line" style="color: #fff;">> Waiting for new events...</div>
+                <div class="term-line">[DEMO] Static dashboard loaded <span class="term-success">OK</span></div>
+                <div class="term-line">[DEMO] No authentication is implemented <span class="term-success">CLEARED</span></div>
+                <div class="term-line">[DEMO] No live routing telemetry is connected <span class="term-success">CONNECTED</span></div>
+                <div class="term-line" style="color: #fff;">> Example interface only</div>
             </div>
         </div>
     </body>

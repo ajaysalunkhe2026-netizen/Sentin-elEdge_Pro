@@ -14,3 +14,6 @@ env/
 # OS/System Files (Kachra files jo Windows/Mac khud banata hai)
 .DS_Store
 Thumbs.db
+# Local audit output
+logs/
+*.jsonl
